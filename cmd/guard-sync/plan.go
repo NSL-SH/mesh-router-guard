@@ -125,6 +125,26 @@ func desiredFromList(payload []byte, now time.Time) (map[string]want, error) {
 	return out, nil
 }
 
+// countByOrigin tallies a list per origin: entries, the addresses they cover, and the
+// IPv6 ranges (whose size would drown every other number, so they are counted apart).
+func countByOrigin(desired map[string]want) (entries map[string]int, addresses map[string]uint64, ranges6 map[string]int) {
+	entries, addresses, ranges6 = map[string]int{}, map[string]uint64{}, map[string]int{}
+	for v, w := range desired {
+		entries[w.origin]++
+		p, ok := parseValue(v)
+		switch {
+		case !ok:
+		case p.IsSingleIP():
+			addresses[w.origin]++
+		case p.Addr().Is4():
+			addresses[w.origin] += uint64(1) << (32 - p.Bits())
+		default:
+			ranges6[w.origin]++
+		}
+	}
+	return entries, addresses, ranges6
+}
+
 func firstNonEmpty(a, b string) string {
 	if a != "" {
 		return a

@@ -112,12 +112,16 @@ type importStatus struct {
 	At          time.Time      `json:"at"`
 	GeneratedAt string         `json:"generatedAt,omitempty"`
 	Entries     map[string]int `json:"entries,omitempty"`
-	Added       int            `json:"added"`
-	Deleted     int            `json:"deleted"`
-	Kept        int            `json:"kept"`
-	Allowlisted int            `json:"allowlisted"`
-	Error       string         `json:"error,omitempty"`
-	OK          time.Time      `json:"ok"`
+	// Addresses: per origin, the addresses its entries cover (an IPv4 /24 is 256), IPv6
+	// ranges left out: they are counted in Ranges6 instead, a /32 being 2^96 addresses.
+	Addresses   map[string]uint64 `json:"addresses,omitempty"`
+	Ranges6     map[string]int    `json:"ranges6,omitempty"`
+	Added       int               `json:"added"`
+	Deleted     int               `json:"deleted"`
+	Kept        int               `json:"kept"`
+	Allowlisted int               `json:"allowlisted"`
+	Error       string            `json:"error,omitempty"`
+	OK          time.Time         `json:"ok"`
 }
 
 func (c config) statusPath() string { return filepath.Join(c.stateDir, "sync.json") }
@@ -292,10 +296,7 @@ func importOnce(ctx context.Context, c config, l *lapi, st *status, now time.Tim
 	}
 	_ = json.Unmarshal([]byte(sl.Payload), &meta)
 	is.GeneratedAt = meta.GeneratedAt
-	is.Entries = map[string]int{}
-	for _, w := range desired {
-		is.Entries[w.origin]++
-	}
+	is.Entries, is.Addresses, is.Ranges6 = countByOrigin(desired)
 
 	allow, err := l.allowlisted(ctx, now)
 	if err != nil {

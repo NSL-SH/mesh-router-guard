@@ -130,3 +130,24 @@ func TestVerifyListPins(t *testing.T) {
 		t.Fatal("a list under another key accepted once one is pinned")
 	}
 }
+
+func TestCountByOrigin(t *testing.T) {
+	desired := map[string]want{
+		"198.51.100.0/24": {origin: "nsl-dshield"},
+		"203.0.113.0/24":  {origin: "nsl-dshield"},
+		"192.0.2.7":       {origin: "nsl-blocklist-de"},
+		"2001:db8::1":     {origin: "nsl-blocklist-de"},
+		"2001:db8::/32":   {origin: "nsl-spamhaus-drop"},
+		"10.0.0.0/8":      {origin: "nsl-spamhaus-drop"},
+	}
+	entries, addresses, ranges6 := countByOrigin(desired)
+	if entries["nsl-dshield"] != 2 || addresses["nsl-dshield"] != 512 {
+		t.Errorf("dshield: %d entries, %d addresses", entries["nsl-dshield"], addresses["nsl-dshield"])
+	}
+	if addresses["nsl-blocklist-de"] != 2 || ranges6["nsl-blocklist-de"] != 0 {
+		t.Errorf("blocklist-de: %d addresses, %d ranges6", addresses["nsl-blocklist-de"], ranges6["nsl-blocklist-de"])
+	}
+	if addresses["nsl-spamhaus-drop"] != 1<<24 || ranges6["nsl-spamhaus-drop"] != 1 {
+		t.Errorf("spamhaus: %d addresses, %d ranges6", addresses["nsl-spamhaus-drop"], ranges6["nsl-spamhaus-drop"])
+	}
+}
